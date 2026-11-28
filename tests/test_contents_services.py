@@ -1,10 +1,16 @@
 """Tests for the contents field, the update_contents action and the overlay."""
 
+from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.boxnow.const import (
     CONF_DELIVERED_FILTER_AMOUNT,
@@ -13,6 +19,7 @@ from custom_components.boxnow.const import (
     CONF_TRACKING_CODE,
     DOMAIN,
 )
+from custom_components.boxnow.contents import ContentsStore
 
 from .payloads import ACTIVE_CODE, DELIVERED_CODE, active_sample, delivered_sample
 
@@ -197,3 +204,47 @@ async def test_services_raise_without_an_entry(hass):
         pytest.raises(ServiceValidationError, match="not set up"),
     ):
         await _call(hass, "update_contents", tracking_code=ACTIVE_CODE, contents="x")
+
+
+async def _flush_saves(hass):
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
+    await hass.async_block_till_done()
+
+
+async def test_untrack_while_not_loaded_forgets_the_contents(hass, hass_storage):
+    entry, _ = await _setup(hass)
+    await _call(hass, "update_contents", tracking_code=ACTIVE_CODE, contents="Shoes")
+    await _flush_saves(hass)
+    key = f"boxnow.contents.{entry.entry_id}"
+    assert hass_storage[key]["data"]["by_code"] == {ACTIVE_CODE: "Shoes"}
+
+    entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    await _call(hass, "untrack_parcel", tracking_code=ACTIVE_CODE)
+    await _flush_saves(hass)
+
+    assert entry.options[CONF_PARCELS] == []
+    assert ACTIVE_CODE not in hass_storage[key]["data"]["by_code"]
+    store = ContentsStore(hass, entry.entry_id)
+    await store.async_load()
+    assert store.get(ACTIVE_CODE) is None
+
+
+async def test_retracking_after_a_not_loaded_untrack_has_no_old_contents(
+    hass, hass_storage
+):
+    entry, _ = await _setup(hass)
+    await _call(hass, "update_contents", tracking_code=ACTIVE_CODE, contents="Shoes")
+    await _flush_saves(hass)
+    entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    await _call(hass, "untrack_parcel", tracking_code=ACTIVE_CODE)
+    await _flush_saves(hass)
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+    with patch(FETCH, new=AsyncMock(side_effect=_fetch)):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        await _call(hass, "track_parcel", tracking_code=ACTIVE_CODE)
+        await hass.async_block_till_done()
+    coordinator = entry.runtime_data.coordinator
+    assert _contents(coordinator)[ACTIVE_CODE] is None
