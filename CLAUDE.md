@@ -86,8 +86,10 @@ before): `boxnow.bg/homepage?track=`, `boxnow.gr/homepage-gr?track=`,
 
 **Status vocabulary.** `delivered` → `delivered`, `missing` → `problem`
 (a terminal non-delivery outcome, deliberately not `unknown`),
-`in-transit` → `in_transit` and `in-final-destination` → `at_pickup_point`
-(waiting in the destination locker). An unmapped `state` takes its
+`in-transit`/`wait-for-load` → `in_transit`, `in-final-destination` →
+`at_pickup_point` (waiting in the destination locker),
+`expired-return`/`accepted-for-return`/`returned` → `returning` and
+`lost`/`cancelled` → `problem`. An unmapped `state` takes its
 status from the newest event's `type` via `_EVENT_TYPE_MAP`
 (`resolve_status`); only when neither maps does it read `unknown`, with a
 one-shot WARNING.
@@ -100,15 +102,19 @@ meaning:
 - `_EVENT_TYPE_MAP`: `new`→`registered`, `accepted-to-locker`→`in_transit`,
   `in-depot`/`in-transit`→`in_transit`,
   `final-destination`/`in-final-destination`→`at_pickup_point`,
-  `delivered`→`delivered`, `missing`→`problem`.
+  `delivered`→`delivered`, `missing`→`problem`, and the same waiting, return,
+  `lost` and `cancelled` values as `_STATE_MAP`.
 - The two locker events mean different things and must never share a mapping:
   `accepted-to-locker` is the **sender** handing the parcel in at a locker or
   store (it sits between `new` and `in-depot`), while only `final-destination`
   is the parcel waiting in the **recipient's** locker. An earlier build mapped
   `accepted-to-locker` to `at_pickup_point` — a wrong claim, not a stale
   comment.
-- Still unmapped on purpose: `wait-for-load`, `returned`, `expired` and the
-  cancellations. What they mean for the recipient is not established.
+- `wait-for-load`, the returns and `cancelled` follow BOX NOW's own state
+  definitions; none has been seen on a tracked parcel. `wait-for-load` covers
+  both a move to another locker and a return, so it never reads `returning`.
+  Still unmapped: `expired`, `canceled` and `cancelled-return`, which have no
+  definition.
 
 **`pickup` is constant `True`.** BoxNow only delivers to lockers, so every
 parcel is a pickup parcel from registration, regardless of status.

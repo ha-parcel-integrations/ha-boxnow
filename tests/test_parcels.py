@@ -7,6 +7,7 @@ rewrite per carrier) can be tested as plain functions.
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.boxnow.const import (
@@ -87,6 +88,22 @@ def test_map_event_status_confirmed_values():
     assert map_event_status("accepted-to-locker") == ParcelStatus.IN_TRANSIT
     assert map_event_status("delivered") == ParcelStatus.DELIVERED
     assert map_event_status("missing") == ParcelStatus.PROBLEM
+
+
+@pytest.mark.parametrize(
+    ("value", "status"),
+    [
+        ("wait-for-load", ParcelStatus.IN_TRANSIT),
+        ("expired-return", ParcelStatus.RETURNING),
+        ("accepted-for-return", ParcelStatus.RETURNING),
+        ("returned", ParcelStatus.RETURNING),
+        ("lost", ParcelStatus.PROBLEM),
+        ("cancelled", ParcelStatus.PROBLEM),
+    ],
+)
+def test_waiting_return_and_exception_values_map_in_both_vocabularies(value, status):
+    assert map_parcel_status(value) is status
+    assert map_event_status(value) is status
 
 
 def test_map_event_status_none_and_unmapped_are_none():
@@ -531,5 +548,5 @@ def test_parcel_in_the_destination_locker_names_it():
 
 def test_unmapped_state_takes_the_newest_event_status():
     sample = active_sample()
-    sample["state"] = "wait-for-load"
+    sample["state"] = "teleported-state"
     assert normalize_parcel(sample)["status"] is ParcelStatus.IN_TRANSIT

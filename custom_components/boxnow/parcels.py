@@ -51,9 +51,9 @@ NEW_ISSUE_URL = (
 # one map:
 #
 # * ``_STATE_MAP`` — the parcel's top-level ``state`` field, which drives
-#   ``status`` first. ``in-transit`` and ``in-final-destination`` (waiting in
-#   the destination locker) are the in-flight values; ``delivered`` and
-#   ``missing`` the terminal ones.
+#   ``status`` first. ``wait-for-load`` is a parcel in a locker waiting for a
+#   BoxNow courier, either to move on or to go back, so only ``in_transit``
+#   holds for it.
 # * ``_EVENT_TYPE_MAP`` — each history entry's ``type`` field: every
 #   ``history`` entry, and the ``status`` fallback when ``state`` is unmapped.
 #   ``accepted-to-locker`` is the *sender* dropping the parcel into a locker or
@@ -63,8 +63,14 @@ NEW_ISSUE_URL = (
 _STATE_MAP: dict[str, ParcelStatus] = {
     "in-transit": ParcelStatus.IN_TRANSIT,
     "in-final-destination": ParcelStatus.AT_PICKUP_POINT,
+    "wait-for-load": ParcelStatus.IN_TRANSIT,
     "delivered": ParcelStatus.DELIVERED,
+    "expired-return": ParcelStatus.RETURNING,
+    "accepted-for-return": ParcelStatus.RETURNING,
+    "returned": ParcelStatus.RETURNING,
     "missing": ParcelStatus.PROBLEM,  # terminal non-delivery outcome, not "unknown"
+    "lost": ParcelStatus.PROBLEM,
+    "cancelled": ParcelStatus.PROBLEM,
 }
 
 _EVENT_TYPE_MAP: dict[str, ParcelStatus] = {
@@ -74,8 +80,14 @@ _EVENT_TYPE_MAP: dict[str, ParcelStatus] = {
     "final-destination": ParcelStatus.AT_PICKUP_POINT,
     "in-final-destination": ParcelStatus.AT_PICKUP_POINT,
     "accepted-to-locker": ParcelStatus.IN_TRANSIT,
+    "wait-for-load": ParcelStatus.IN_TRANSIT,
     "delivered": ParcelStatus.DELIVERED,
+    "expired-return": ParcelStatus.RETURNING,
+    "accepted-for-return": ParcelStatus.RETURNING,
+    "returned": ParcelStatus.RETURNING,
     "missing": ParcelStatus.PROBLEM,
+    "lost": ParcelStatus.PROBLEM,
+    "cancelled": ParcelStatus.PROBLEM,
 }
 
 # (vocabulary, raw value) pairs we have already warned about, so each is

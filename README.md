@@ -134,7 +134,8 @@ The `status` field is the carrier-agnostic enum shared by the whole integration 
 | `in_transit` | Handed in at a locker or on its way through BoxNow's network |
 | `at_pickup_point` | Waiting in the destination locker, ready to collect |
 | `delivered` | Collected from the locker |
-| `problem` | BoxNow reports the parcel as missing |
+| `returning` | Going back or returned to the sender |
+| `problem` | BoxNow reports the parcel as missing, lost or cancelled |
 | `unknown` | Not yet scanned, or a status we have not mapped yet |
 
 A status we have not mapped yet takes its status from the newest scan we do
